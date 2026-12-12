@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"hash/fnv"
+	"io/fs"
 	"log/slog"
 	"math"
 	"os"
@@ -119,43 +120,49 @@ type chunk struct {
 }
 
 func loadChunks(dir string) ([]chunk, error) {
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
+	if _, err := os.Stat(dir); os.IsNotExist(err) {
 		return nil, nil
-	}
-	if err != nil {
-		return nil, err
 	}
 
 	var chunks []chunk
-	for _, entry := range entries {
-		if entry.IsDir() {
-			continue
+	err := filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil {
+			return err
 		}
-		name := entry.Name()
-		ext := strings.ToLower(filepath.Ext(name))
+		if entry.IsDir() {
+			return nil
+		}
+
+		name, err := filepath.Rel(dir, path)
+		if err != nil {
+			return err
+		}
+		name = filepath.ToSlash(name)
 
 		var text string
-		switch ext {
+		switch strings.ToLower(filepath.Ext(path)) {
 		case ".txt", ".md":
-			data, err := os.ReadFile(filepath.Join(dir, name))
+			data, err := os.ReadFile(path)
 			if err != nil {
-				return nil, err
+				return err
 			}
 			text = string(data)
 		case ".pdf":
-			var err error
-			text, err = readPDF(filepath.Join(dir, name))
+			text, err = readPDF(path)
 			if err != nil {
-				return nil, fmt.Errorf("read pdf %q: %w", name, err)
+				return fmt.Errorf("read pdf %q: %w", name, err)
 			}
 		default:
-			continue
+			return nil
 		}
 
 		for _, c := range splitChunks(text, defaultChunkSize) {
 			chunks = append(chunks, chunk{filename: name, text: c})
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
 
 	return chunks, nil

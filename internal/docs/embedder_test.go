@@ -52,3 +52,37 @@ func TestIndexMissingDirectory(t *testing.T) {
 		t.Fatalf("got %v, %v; want no results", results, err)
 	}
 }
+
+func TestIndexReadsSubdirectories(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"raiz.md":                  "Documento na raiz sobre jardinagem e plantas.",
+		"manuais/guia.md":          "Guia de instalação do servidor e configuração da porta HTTP.",
+		"manuais/antigos/nota.txt": "Nota antiga sobre astronomia, planetas e estrelas.",
+	}
+	for name, content := range files {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	e := newTestEmbedder()
+	if err := e.Index(dir); err != nil {
+		t.Fatalf("Index: %v", err)
+	}
+	if len(e.docs) != 3 {
+		t.Fatalf("indexed %d chunks, want 3", len(e.docs))
+	}
+
+	results, err := e.Search("astronomia planetas estrelas", 1)
+	if err != nil {
+		t.Fatalf("Search: %v", err)
+	}
+	if len(results) != 1 || results[0].Filename != "manuais/antigos/nota.txt" {
+		t.Fatalf("got %+v, want manuais/antigos/nota.txt first", results)
+	}
+}

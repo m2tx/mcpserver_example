@@ -51,7 +51,7 @@ Tools and prompts self-register with the MCP server. `mcp.New` accepts both slic
 
 The `DuckDuckGoClient` ([internal/client/duckduckgo.go](internal/client/duckduckgo.go)) scrapes DuckDuckGo's HTML endpoint with built-in rate limiting (1 request/second minimum interval).
 
-The `Embedder` ([internal/docs/embedder.go](internal/docs/embedder.go)) indexes every `.txt`, `.md` and `.pdf` file in `DOCS_DIR` at startup, split into ~800-character chunks, using local feature-hashing embeddings (no external API). `search_docs` returns the 3 chunks with the highest cosine similarity to the query.
+The `Embedder` ([internal/docs/embedder.go](internal/docs/embedder.go)) indexes every `.txt`, `.md` and `.pdf` file in `DOCS_DIR` and its subdirectories at startup (results are named by path relative to `DOCS_DIR`, e.g. `manuais/guia.md`), split into ~800-character chunks, using local feature-hashing embeddings (no external API). `search_docs` returns the 3 chunks with the highest cosine similarity to the query.
 
 ## Tools
 
